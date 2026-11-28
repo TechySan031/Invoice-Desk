@@ -1,0 +1,32 @@
+<%- include('head') %>
+<div class="card" style="position:relative;padding:32px">
+  <% if (inv.display === 'paid') { %>
+    <div style="position:absolute;top:30px;right:30px;border:4px solid #10b981;color:#10b981;font-weight:800;font-size:28px;padding:4px 16px;transform:rotate(-8deg);border-radius:8px">PAID</div>
+  <% } %>
+  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px">
+    <div>
+      <div class="muted" style="text-transform:uppercase;font-size:12px;letter-spacing:.06em">Invoice</div>
+      <h1 style="margin:4px 0">#<%= String(inv.id).padStart(4, '0') %></h1>
+      <span class="pill <%= inv.display %>"><%= inv.display %></span>
+    </div>
+    <div style="text-align:right">
+      <div class="muted">From</div><b><%= owner.email %></b>
+      <div class="muted" style="margin-top:8px">Due date</div><b><%= inv.due_date %></b>
+    </div>
+  </div>
+  <p style="margin-top:24px"><span class="muted">Billed to</span><br><b><%= inv.client_name %></b><br><%= inv.client_email %></p>
+  <table>
+    <tr><th>Description</th><th>Qty</th><th>Unit</th><th style="text-align:right">Amount</th></tr>
+    <% inv.items.forEach(it => { %>
+    <tr>
+      <td><%= it.description %></td><td><%= Number(it.quantity) %></td>
+      <td><%= Number(it.unit_price).toFixed(2) %></td>
+      <td style="text-align:right"><%= (it.quantity * it.unit_price).toFixed(2) %></td>
+    </tr>
+    <% }) %>
+  </table>
+  <h2 style="text-align:right;font-size:30px;margin:20px 0 0"><%= money(inv.total, inv.currency) %></h2>
+  <% if (inv.notes) { %><p class="muted" style="margin-top:24px"><%= inv.notes %></p><% } %>
+  <p class="noprint" style="margin-top:24px"><button onclick="window.print()">Print / Save as PDF</button></p>
+</div>
+</main></body></html>

@@ -1,0 +1,11 @@
+<%- include('head') %>
+<div class="card" style="max-width:380px;margin:60px auto">
+  <h2>Invoice Desk</h2>
+  <% if (error) { %><p style="color:#b91c1c"><%= error %></p><% } %>
+  <form method="post" action="/login">
+    <p><input name="email" placeholder="Email" required></p>
+    <p><input name="password" type="password" placeholder="Password" required></p>
+    <button>Log in</button>
+  </form>
+</div>
+</main></body></html>

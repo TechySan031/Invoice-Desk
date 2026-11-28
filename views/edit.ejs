@@ -1,0 +1,62 @@
+<%- include('head') %>
+<p><a href="/">← Back</a></p>
+<h1>Invoice #<%= inv.id %> <span class="pill <%= inv.display %>"><%= inv.display %></span></h1>
+
+<div class="card">
+  <% const steps = [['Created', inv.created_at], ['Sent', inv.sent_at], ['Viewed', inv.viewed_at], ['Paid', inv.paid_at]]; %>
+  <div class="timeline">
+    <% steps.forEach(s => { %>
+      <div class="step <%= s[1] ? 'done' : '' %>"><span class="dot"></span><b><%= s[0] %></b>
+        <small><%= s[1] ? new Date(s[1]).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) : 'Pending' %></small>
+      </div>
+    <% }) %>
+  </div>
+  <span class="muted">Client link:</span> <code><%= clientLink %></code>
+  <button class="ghost" onclick="copyText('<%= clientLink %>',this)">Copy</button>
+  <a class="btn ghost" href="<%= clientLink %>" target="_blank">Preview as client</a>
+</div>
+
+<form method="post" action="/invoices/<%= inv.id %>" class="card">
+  <p>Client name<input name="client_name" value="<%= inv.client_name %>"></p>
+  <p>Client email<input name="client_email" value="<%= inv.client_email %>"></p>
+  <div class="row">
+    <div>Currency<input id="cur" name="currency" value="<%= inv.currency %>"></div>
+    <div>Due date<input name="due_date" type="date" value="<%= inv.due_date %>"></div>
+    <div></div>
+  </div>
+  <h3>Line items</h3>
+  <div id="items">
+    <% inv.items.concat([{}]).forEach(it => { %>
+    <div class="row item">
+      <input name="description" placeholder="Description" value="<%= it.description || '' %>">
+      <input name="quantity" type="number" step="any" placeholder="Qty" value="<%= it.quantity || '' %>">
+      <input name="unit_price" type="number" step="any" placeholder="Unit price" value="<%= it.unit_price || '' %>">
+    </div>
+    <% }) %>
+  </div>
+  <button type="button" class="ghost" onclick="addRow()">+ Add line</button>
+  <p>Notes<textarea name="notes" rows="3"><%= inv.notes || '' %></textarea></p>
+  <p style="font-size:20px"><b>Total: <span id="live-total"></span></b></p>
+  <button>Save changes</button>
+</form>
+
+<script>
+function recalc() {
+  let t = 0;
+  document.querySelectorAll('.item').forEach(r => {
+    const q = parseFloat(r.querySelector('[name=quantity]').value) || 0;
+    const p = parseFloat(r.querySelector('[name=unit_price]').value) || 0;
+    if (r.querySelector('[name=description]').value.trim()) t += q * p;
+  });
+  document.getElementById('live-total').textContent = document.getElementById('cur').value + ' ' + t.toFixed(2);
+}
+function addRow() {
+  const c = document.getElementById('items');
+  const n = c.lastElementChild.cloneNode(true);
+  n.querySelectorAll('input').forEach(i => i.value = '');
+  c.appendChild(n);
+}
+document.addEventListener('input', recalc);
+recalc();
+</script>
+</main></body></html>

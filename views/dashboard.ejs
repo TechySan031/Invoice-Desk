@@ -1,0 +1,64 @@
+<%- include('head') %>
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+  <div><h1 style="margin:0">Invoices</h1><span class="live">Live, updates automatically</span></div>
+  <form method="post" action="/logout"><button class="ghost"><%= email %> · Log out</button></form>
+</div>
+
+<div class="stats" style="margin-top:16px">
+  <div class="stat"><small>Outstanding</small><div><%= money(stats.amounts.outstanding, 'USD') %></div><span class="muted"><%= stats.counts.outstanding %> invoices</span></div>
+  <div class="stat"><small>Overdue</small><div style="color:#b91c1c"><%= money(stats.amounts.overdue, 'USD') %></div><span class="muted"><%= stats.counts.overdue %> invoices</span></div>
+  <div class="stat"><small>Paid</small><div style="color:#047857"><%= money(stats.amounts.paid, 'USD') %></div><span class="muted"><%= stats.counts.paid %> invoices</span></div>
+  <div class="stat"><small>Drafts</small><div><%= stats.counts.drafts %></div><span class="muted">waiting for review</span></div>
+</div>
+
+<div class="card">
+  <b>Connect to Claude</b>
+  <p class="muted">Settings, Connectors, Add custom connector, paste this URL:</p>
+  <code><%= mcpUrl %></code>
+  <button class="ghost" onclick="copyText('<%= mcpUrl %>',this)">Copy</button>
+</div>
+
+<div class="card">
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+  <b>All invoices</b>
+  <form method="post" action="/reminders/run"><button class="ghost">Send reminders for overdue</button></form>
+</div>
+<% if (invoices.length === 0) { %>
+  <p class="muted">No invoices yet. Ask Claude to create one.</p>
+<% } else { %>
+<table>
+  <tr><th>#</th><th>Client</th><th>Total</th><th>Due</th><th>Status</th><th></th></tr>
+  <% invoices.forEach(i => { %>
+  <tr>
+    <td><%= i.id %></td>
+    <td><%= i.client_name %><br><span class="muted"><%= i.client_email %></span></td>
+    <td><%= money(i.total, i.currency) %></td>
+    <td><%= i.due_date %></td>
+    <td><span class="pill <%= i.display %>"><%= i.display %></span>
+      <% if (i.viewed_at) { %><br><span class="muted">opened by client</span><% } %></td>
+    <td>
+      <a class="btn ghost" href="/invoices/<%= i.id %>/edit">Edit</a>
+      <button class="ghost" onclick="copyText('/i/<%= i.public_id %>',this)">Copy link</button>
+      <% if (i.display !== 'paid') { %>
+        <form class="inline" method="post" action="/invoices/<%= i.id %>/send"><button><%= i.display === 'draft' ? 'Send' : 'Resend' %></button></form>
+        <form class="inline" method="post" action="/invoices/<%= i.id %>/remind"><button class="ghost">Remind</button></form>
+        <form class="inline" method="post" action="/invoices/<%= i.id %>/paid"><button class="ghost">Mark paid</button></form>
+      <% } %>
+    </td>
+  </tr>
+  <% }) %>
+</table>
+<% } %>
+</div>
+
+<script>
+let sig = '<%= sig %>';
+setInterval(async () => {
+  try {
+    const r = await fetch('/api/sig');
+    const j = await r.json();
+    if (j.sig !== sig) location.reload();
+  } catch (e) {}
+}, 4000);
+</script>
+</main></body></html>
