@@ -3,9 +3,10 @@
   <h2>Invoice Desk</h2>
   <% if (error) { %><p style="color:#b91c1c"><%= error %></p><% } %>
   <form method="post" action="/login">
-    <p><input name="email" placeholder="Email" required></p>
+    <p><input name="email" type="email" placeholder="Email" required></p>
     <p><input name="password" type="password" placeholder="Password" required></p>
     <button>Log in</button>
   </form>
+  <p class="muted">New here? <a href="/signup">Create an account</a></p>
 </div>
 </main></body></html>

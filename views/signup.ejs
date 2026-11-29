@@ -1,0 +1,12 @@
+<%- include('head') %>
+<div class="card" style="max-width:380px;margin:60px auto">
+  <h2>Create your Invoice Desk account</h2>
+  <% if (error) { %><p style="color:#b91c1c"><%= error %></p><% } %>
+  <form method="post" action="/signup">
+    <p><input name="email" type="email" placeholder="Email" required></p>
+    <p><input name="password" type="password" placeholder="Password (8+ characters)" required minlength="8"></p>
+    <button>Sign up</button>
+  </form>
+  <p class="muted">Already have an account? <a href="/login">Log in</a></p>
+</div>
+</main></body></html>

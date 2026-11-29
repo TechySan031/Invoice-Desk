@@ -24,7 +24,8 @@
   <form method="post" action="/reminders/run"><button class="ghost">Send reminders for overdue</button></form>
 </div>
 <% if (invoices.length === 0) { %>
-  <p class="muted">No invoices yet. Ask Claude to create one.</p>
+  <p class="muted">No invoices yet. Add the connector URL above in Claude (Settings, Connectors, Add custom connector), then try:</p>
+  <code>Create an invoice for Rahul Mehta (rahul@example.com) for 10 hours of design at $50/hour, due in 14 days.</code>
 <% } else { %>
 <table>
   <tr><th>#</th><th>Client</th><th>Total</th><th>Due</th><th>Status</th><th></th></tr>

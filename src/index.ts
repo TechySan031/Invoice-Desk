@@ -1,7 +1,7 @@
 import express from "express";
 import cookieParser from "cookie-parser";
 import bcrypt from "bcryptjs";
-import { createHmac, timingSafeEqual, createHash } from "crypto";
+import { createHmac, timingSafeEqual, createHash, randomBytes } from "crypto";
 import { q } from "./db.js";
 import { mcpHandler } from "./mcp.js";
 import { getInvoice, getPublic, listInvoices, setItems, paymentSummary } from "./invoices.js";
@@ -44,6 +44,14 @@ const sigOf = (inv: any[]) =>
     .update(inv.map((i) => [i.id, i.display, i.viewed_at, i.paid_at, i.sent_at, i.total].join(":")).join("|"))
     .digest("hex");
 
+const setSession = (res: any, userId: number) =>
+  res.cookie("sid", sign(String(userId)), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    maxAge: 1000 * 60 * 60 * 24 * 7,
+  });
+
 app.get("/health", (_req, res) => res.send("ok"));
 
 // ---------- MCP ----------
@@ -54,18 +62,33 @@ app.delete("/mcp/:token", (_req, res) => res.status(405).json({ error: "Use POST
 // ---------- Auth ----------
 app.get("/login", (_req, res) => res.render("login", { error: null }));
 app.post("/login", async (req, res) => {
-  const [u] = await q("select * from users where email=$1", [req.body.email]);
+  const email = String(req.body.email || "").trim().toLowerCase();
+  const [u] = await q("select * from users where email=$1", [email]);
   if (!u || !(await bcrypt.compare(req.body.password || "", u.password_hash))) {
     return res.render("login", { error: "Wrong email or password" });
   }
-  res.cookie("sid", sign(String(u.id)), {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production",
-    maxAge: 1000 * 60 * 60 * 24 * 7,
-  });
+  setSession(res, u.id);
   res.redirect("/");
 });
+
+app.get("/signup", (_req, res) => res.render("signup", { error: null }));
+app.post("/signup", async (req, res) => {
+  const email = String(req.body.email || "").trim().toLowerCase();
+  const password = String(req.body.password || "");
+  if (!/^\S+@\S+\.\S+$/.test(email)) return res.render("signup", { error: "Enter a valid email" });
+  if (password.length < 8) return res.render("signup", { error: "Password must be at least 8 characters" });
+  const exists = await q("select id from users where email=$1", [email]);
+  if (exists.length) return res.render("signup", { error: "That email is already registered" });
+  const hash = await bcrypt.hash(password, 10);
+  const token = randomBytes(16).toString("hex");
+  const [u] = await q(
+    "insert into users (email,password_hash,mcp_token) values ($1,$2,$3) returning id",
+    [email, hash, token]
+  );
+  setSession(res, u.id);
+  res.redirect("/");
+});
+
 app.post("/logout", (_req, res) => {
   res.clearCookie("sid");
   res.redirect("/login");
