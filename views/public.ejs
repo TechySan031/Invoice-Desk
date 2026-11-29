@@ -1,7 +1,7 @@
 <%- include('head') %>
 <div class="card" style="position:relative;padding:32px">
   <% if (inv.display === 'paid') { %>
-    <div style="position:absolute;top:30px;right:30px;border:4px solid #10b981;color:#10b981;font-weight:800;font-size:28px;padding:4px 16px;transform:rotate(-8deg);border-radius:8px">PAID</div>
+    <div style="position:absolute;top:70px;left:200px;border:4px solid #10b981;color:#10b981;font-weight:800;font-size:28px;padding:4px 16px;transform:rotate(-8deg);border-radius:8px">PAID</div>
   <% } %>
   <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:16px">
     <div>
@@ -27,6 +27,38 @@
   </table>
   <h2 style="text-align:right;font-size:30px;margin:20px 0 0"><%= money(inv.total, inv.currency) %></h2>
   <% if (inv.notes) { %><p class="muted" style="margin-top:24px"><%= inv.notes %></p><% } %>
-  <p class="noprint" style="margin-top:24px"><button onclick="window.print()">Print / Save as PDF</button></p>
+
+  <% if (payEnabled) { %>
+  <p class="noprint" style="margin-top:24px">
+    <button id="pay" style="font-size:16px;padding:12px 22px">Pay <%= money(inv.total, inv.currency) %> (UPI / card)</button>
+    <span id="pay-msg" class="muted"></span>
+  </p>
+  <% } %>
+  <p class="noprint"><button class="ghost" onclick="window.print()">Print / Save as PDF</button></p>
 </div>
+
+<% if (payEnabled) { %>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+document.getElementById('pay').onclick = async () => {
+  const msg = document.getElementById('pay-msg');
+  msg.textContent = '';
+  const r = await fetch(location.pathname + '/pay', { method: 'POST' });
+  const o = await r.json();
+  if (!r.ok) { msg.textContent = o.error || 'Could not start payment'; return; }
+  const rz = new Razorpay({
+    key: o.key, amount: o.amount, currency: o.currency, name: o.name,
+    description: o.description, order_id: o.order_id, prefill: o.prefill,
+    handler: async (resp) => {
+      const v = await fetch(location.pathname + '/verify', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(resp)
+      });
+      if (v.ok) location.reload();
+      else msg.textContent = 'Payment received, confirmation pending. Refresh in a moment.';
+    }
+  });
+  rz.open();
+};
+</script>
+<% } %>
 </main></body></html>

@@ -16,7 +16,7 @@ create table if not exists invoices (
   public_id text unique not null,
   client_name text,
   client_email text,
-  currency text default 'USD',
+  currency text default 'INR',
   due_date date,
   notes text,
   status text default 'draft',
@@ -33,6 +33,9 @@ create table if not exists invoice_items (
   unit_price numeric default 0
 );
 alter table invoices add column if not exists sent_at timestamptz;
+alter table invoices add column if not exists razorpay_order_id text;
+alter table invoices add column if not exists razorpay_payment_id text;
+alter table invoices alter column currency set default 'INR';
 `);
 
 const email = "demo@invoicedesk.app";

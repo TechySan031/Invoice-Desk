@@ -32,11 +32,11 @@ function buildServer(userId: number) {
     "create_invoice",
     {
       description:
-        "Create a DRAFT invoice. Returns a link where the user reviews, edits and sends it. Use ISO date YYYY-MM-DD for due_date.",
+        "Create a DRAFT invoice. Currency defaults to INR (Indian rupees); use USD or others only if the user asks. Returns a link where the user reviews, edits and sends it. Use ISO date YYYY-MM-DD for due_date.",
       inputSchema: {
         client_name: z.string(),
         client_email: z.string().email(),
-        currency: z.string().default("USD"),
+        currency: z.string().default("INR"),
         due_date: z.string().describe("YYYY-MM-DD"),
         items: z.array(itemSchema).min(1),
         notes: z.string().optional(),

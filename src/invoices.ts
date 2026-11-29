@@ -21,7 +21,7 @@ export async function createInvoice(userId: number, d: {
   const [inv] = await q(
     `insert into invoices (user_id,public_id,client_name,client_email,currency,due_date,notes)
      values ($1,$2,$3,$4,$5,$6,$7) returning *`,
-    [userId, publicId, d.client_name, d.client_email, d.currency || "USD", d.due_date, d.notes || null]
+    [userId, publicId, d.client_name, d.client_email, (d.currency || "INR").toUpperCase(), d.due_date, d.notes || null]
   );
   await setItems(inv.id, d.items);
   return inv;
@@ -62,7 +62,7 @@ export async function updateInvoice(userId: number, id: number, f: any) {
     [
       f.client_name ?? inv.client_name,
       f.client_email ?? inv.client_email,
-      f.currency ?? inv.currency,
+      f.currency ? String(f.currency).toUpperCase() : inv.currency,
       f.due_date ?? inv.due_date,
       f.notes ?? inv.notes,
       id,
@@ -72,15 +72,20 @@ export async function updateInvoice(userId: number, id: number, f: any) {
   return getInvoice(userId, id);
 }
 
+// Totals are reported in one currency (the most recent invoice's) so INR and USD never get mixed.
 export function paymentSummary(all: any[]) {
+  const currency = all[0]?.currency || "INR";
+  const list = all.filter((i) => i.currency === currency);
   const sum = (a: any[]) => a.reduce((s, i) => s + i.total, 0);
-  const by = (s: string) => all.filter((i) => i.display === s);
+  const by = (s: string) => list.filter((i) => i.display === s);
   const overdue = by("overdue");
   const paid = by("paid");
-  const outstanding = all.filter((i) => ["sent", "viewed", "overdue"].includes(i.display));
+  const outstanding = list.filter((i) => ["sent", "viewed", "overdue"].includes(i.display));
   return {
+    currency,
+    note: list.length !== all.length ? `Totals cover ${currency} invoices only` : undefined,
     counts: {
-      total: all.length,
+      total: list.length,
       drafts: by("draft").length,
       outstanding: outstanding.length,
       overdue: overdue.length,

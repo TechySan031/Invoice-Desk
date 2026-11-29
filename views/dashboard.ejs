@@ -5,9 +5,9 @@
 </div>
 
 <div class="stats" style="margin-top:16px">
-  <div class="stat"><small>Outstanding</small><div><%= money(stats.amounts.outstanding, 'USD') %></div><span class="muted"><%= stats.counts.outstanding %> invoices</span></div>
-  <div class="stat"><small>Overdue</small><div style="color:#b91c1c"><%= money(stats.amounts.overdue, 'USD') %></div><span class="muted"><%= stats.counts.overdue %> invoices</span></div>
-  <div class="stat"><small>Paid</small><div style="color:#047857"><%= money(stats.amounts.paid, 'USD') %></div><span class="muted"><%= stats.counts.paid %> invoices</span></div>
+  <div class="stat"><small>Outstanding</small><div><%= money(stats.amounts.outstanding, stats.currency) %></div><span class="muted"><%= stats.counts.outstanding %> invoices</span></div>
+  <div class="stat"><small>Overdue</small><div style="color:#b91c1c"><%= money(stats.amounts.overdue, stats.currency) %></div><span class="muted"><%= stats.counts.overdue %> invoices</span></div>
+  <div class="stat"><small>Paid</small><div style="color:#047857"><%= money(stats.amounts.paid, stats.currency) %></div><span class="muted"><%= stats.counts.paid %> invoices</span></div>
   <div class="stat"><small>Drafts</small><div><%= stats.counts.drafts %></div><span class="muted">waiting for review</span></div>
 </div>
 
@@ -25,7 +25,7 @@
 </div>
 <% if (invoices.length === 0) { %>
   <p class="muted">No invoices yet. Add the connector URL above in Claude (Settings, Connectors, Add custom connector), then try:</p>
-  <code>Create an invoice for Rahul Mehta (rahul@example.com) for 10 hours of design at $50/hour, due in 14 days.</code>
+  <code>Create an invoice for Rahul Mehta (rahul@example.com) for 10 hours of design at 4000 rupees per hour, due in 14 days.</code>
 <% } else { %>
 <table>
   <tr><th>#</th><th>Client</th><th>Total</th><th>Due</th><th>Status</th><th></th></tr>

@@ -7,10 +7,12 @@ import { mcpHandler } from "./mcp.js";
 import { getInvoice, getPublic, listInvoices, setItems, paymentSummary } from "./invoices.js";
 import { sendEmail } from "./email.js";
 import { sendInvoice, runReminders } from "./reminders.js";
+import { paymentsEnabled, keyId, createOrder, verifySignature, verifyWebhook } from "./payments.js";
 
 const app = express();
 app.set("view engine", "ejs");
-app.use(express.json());
+// keep the raw body so the Razorpay webhook signature can be verified
+app.use(express.json({ verify: (req: any, _res, buf) => { req.rawBody = buf; } }));
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
@@ -38,7 +40,6 @@ async function auth(req: any, res: any, next: any) {
 const money = (n: number, cur: string) => `${cur} ${Number(n).toFixed(2)}`;
 app.locals.money = money;
 
-// fingerprint of invoice state, used by the dashboard to detect changes
 const sigOf = (inv: any[]) =>
   createHash("md5")
     .update(inv.map((i) => [i.id, i.display, i.viewed_at, i.paid_at, i.sent_at, i.total].join(":")).join("|"))
@@ -94,15 +95,19 @@ app.post("/logout", (_req, res) => {
   res.redirect("/login");
 });
 
-// ---------- Dashboard ----------
-app.get("/", auth, async (req: any, res) => {
-  const invoices = await listInvoices(req.user.id);
+// ---------- Landing (logged out) or Dashboard (logged in) ----------
+app.get("/", async (req: any, res) => {
+  const id = unsign(req.cookies.sid);
+  const rows = id ? await q("select * from users where id=$1", [id]) : [];
+  const user = rows[0];
+  if (!user) return res.render("landing");
+  const invoices = await listInvoices(user.id);
   res.render("dashboard", {
     invoices,
     stats: paymentSummary(invoices),
     sig: sigOf(invoices),
-    mcpUrl: `${BASE()}/mcp/${req.user.mcp_token}`,
-    email: req.user.email,
+    mcpUrl: `${BASE()}/mcp/${user.mcp_token}`,
+    email: user.email,
   });
 });
 
@@ -124,7 +129,7 @@ app.post("/invoices/:id", auth, async (req: any, res) => {
   const b = req.body;
   await q(
     "update invoices set client_name=$1, client_email=$2, currency=$3, due_date=$4, notes=$5 where id=$6",
-    [b.client_name, b.client_email, b.currency, b.due_date, b.notes, id]
+    [b.client_name, b.client_email, String(b.currency || "INR").toUpperCase(), b.due_date, b.notes, id]
   );
   const arr = (x: any) => (x === undefined ? [] : [].concat(x));
   const d = arr(b.description), qt = arr(b.quantity), p = arr(b.unit_price);
@@ -160,7 +165,7 @@ app.post("/invoices/:id/remind", auth, async (req: any, res) => {
 
 app.post("/invoices/:id/paid", auth, async (req: any, res) => {
   await q(
-    "update invoices set status='paid', paid_at=now() where id=$1 and user_id=$2",
+    "update invoices set status='paid', paid_at=coalesce(paid_at, now()) where id=$1 and user_id=$2",
     [Number(req.params.id), req.user.id]
   );
   res.redirect("/");
@@ -176,7 +181,69 @@ app.get("/i/:publicId", async (req, res) => {
     inv.display = inv.display === "overdue" ? "overdue" : "viewed";
   }
   const [owner] = await q("select email from users where id=$1", [inv.user_id]);
-  res.render("public", { inv, owner });
+  const payEnabled = paymentsEnabled() && inv.currency === "INR" && inv.display !== "paid" && inv.total > 0;
+  res.render("public", { inv, owner, payEnabled });
+});
+
+// ---------- Online payment (Razorpay, test mode) ----------
+app.post("/i/:publicId/pay", async (req, res) => {
+  const inv = await getPublic(req.params.publicId);
+  if (!inv) return res.status(404).json({ error: "Invoice not found" });
+  if (inv.display === "paid") return res.status(400).json({ error: "Already paid" });
+  if (!paymentsEnabled() || inv.currency !== "INR" || !(inv.total > 0)) {
+    return res.status(400).json({ error: "Online payment is not available for this invoice" });
+  }
+  try {
+    const [owner] = await q("select email from users where id=$1", [inv.user_id]);
+    const order = await createOrder(Math.round(inv.total * 100), "INR", `inv_${inv.id}`, { invoice_id: String(inv.id) });
+    await q("update invoices set razorpay_order_id=$1 where id=$2", [order.id, inv.id]);
+    res.json({
+      key: keyId(),
+      order_id: order.id,
+      amount: order.amount,
+      currency: order.currency,
+      name: owner.email,
+      description: `Invoice #${inv.id}`,
+      prefill: { name: inv.client_name, email: inv.client_email },
+    });
+  } catch (e: any) {
+    res.status(502).json({ error: e.message || "Could not start payment" });
+  }
+});
+
+app.post("/i/:publicId/verify", async (req, res) => {
+  const inv = await getPublic(req.params.publicId);
+  const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = req.body || {};
+  if (
+    !inv ||
+    !inv.razorpay_order_id ||
+    inv.razorpay_order_id !== razorpay_order_id ||
+    !verifySignature(razorpay_order_id, razorpay_payment_id, razorpay_signature)
+  ) {
+    return res.status(400).json({ ok: false });
+  }
+  await q(
+    "update invoices set status='paid', paid_at=coalesce(paid_at, now()), razorpay_payment_id=$2 where id=$1",
+    [inv.id, razorpay_payment_id]
+  );
+  res.json({ ok: true });
+});
+
+// Razorpay webhook: marks the invoice paid even if the client closes the tab
+app.post("/webhooks/razorpay", async (req: any, res) => {
+  const sig = String(req.headers["x-razorpay-signature"] || "");
+  if (!verifyWebhook(req.rawBody, sig)) return res.status(400).send("bad signature");
+  const ev = req.body;
+  if (ev?.event === "payment.captured" || ev?.event === "order.paid") {
+    const p = ev.payload?.payment?.entity;
+    if (p?.order_id) {
+      await q(
+        "update invoices set status='paid', paid_at=coalesce(paid_at, now()), razorpay_payment_id=$2 where razorpay_order_id=$1",
+        [p.order_id, p.id]
+      );
+    }
+  }
+  res.json({ ok: true });
 });
 
 // ---------- Reminders ----------
